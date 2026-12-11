@@ -8,8 +8,7 @@ Google Voice 短信转发到 Gmail 后，在 VPS 上通过 IMAP 读取最近 24 
 curl -fsSL https://raw.githubusercontent.com/psen888/gv-mail-backend/main/install-online.sh | bash
 ```
 
-脚本会自动下载最新 Release 二进制（支持 amd64/arm64）并进入安装流程
-- 自定义端口、选择 Cloudflare 直连或 Nginx 反代（自动装 Nginx + certbot 配 HTTPS）、手动输入号码1-号码N（可只填想显示的号码）、填 Gmail 和应用专用密码。
+脚本会自动下载最新 Release 二进制（支持 amd64/arm64）并进入安装流程- 自定义端口、选择 Cloudflare 直连或 Nginx 反代（自动装 Nginx + certbot 配 HTTPS）、手动输入号码1-号码N（可只填想显示的号码）、填 Gmail 和应用专用密码。
 
 ## 更新
 
