@@ -12,8 +12,8 @@ TMP="$(mktemp -d)"
 cd "$TMP"
 BASE="https://github.com/$REPO/releases/latest/download"
 echo "下载 gv-mail-backend ($ARCH) ..."
-curl -fL "$BASE/gv-mail-backend-linux-$ARCH" -o gv-mail-backend
-curl -fL "$BASE/install.sh" -o install.sh
-curl -fL "$BASE/gv-mail-backend.service" -o gv-mail-backend.service
+curl -fsSL "$BASE/gv-mail-backend-linux-$ARCH" -o gv-mail-backend
+curl -fsSL "$BASE/install.sh" -o install.sh
+curl -fsSL "$BASE/gv-mail-backend.service" -o gv-mail-backend.service
 chmod +x gv-mail-backend install.sh
-bash install.sh
+bash install.sh </dev/tty
