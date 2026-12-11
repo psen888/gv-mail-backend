@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/psen888/gv-mail-backend/main/instal
 
 ## 说明
 
-- 只显示 Google Voice 转发到邮箱的短信，两种转发发件人格式都认。
-- 验证码只从正文提取，不读主题。
-- 页面无登录密码，知道域名的人能看到最近验证码，建议用 Cloudflare Access 或 IP 白名单保护，或只在自用域名下部署。
-- Gmail 需要开启两步验证并生成应用专用密码，密码只填在 VPS 上，不要发到任何聊天或代码仓库。
+- 只显示 Google Voice 转发到邮箱的短信，不会显示邮箱自己收到的验证码。
+- Gmail 需要开启两步验证并生成应用专用密码，专用密码只填在 VPS 上。
+两步验证开启：https://myaccount.google.com/signinoptions/twosv?
+应用专业密码：https://myaccount.google.com/apppasswords
