@@ -5,19 +5,24 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [ "$(id -u)" = 0 ] || { echo "请用 root 或 sudo 运行"; exit 1; }
 
-read -rp "域名: " DOMAIN; DOMAIN="${DOMAIN:?域名不能为空}"
-read -rp "Gmail 地址（收 GV 转发短信的那个）: " GMAIL_USER
-read -rsp "应用专用密码（16 位，输入不显示）: " GMAIL_APP_PASSWORD; echo
-read -rp "协议 imap 或 pop3 [imap]: " MAIL_PROTOCOL; MAIL_PROTOCOL="${MAIL_PROTOCOL:-imap}"
+# 读取已有配置，更新时全部回车保留，不用重新输入
+OLD_DOMAIN=""; OLD_GMAIL_USER=""; OLD_APP_PASSWORD=""; OLD_PROTOCOL=""; OLD_PORT=""; OLD_LISTEN=""
+if [ -f /opt/gv-mail-backend/.env ]; then
+  OLD_DOMAIN="$(grep -E '^DOMAIN=' /opt/gv-mail-backend/.env | tail -1 | cut -d= -f2- || true)"
+  OLD_GMAIL_USER="$(grep -E '^GMAIL_USER=' /opt/gv-mail-backend/.env | tail -1 | cut -d= -f2- || true)"
+  OLD_APP_PASSWORD="$(grep -E '^GMAIL_APP_PASSWORD=' /opt/gv-mail-backend/.env | tail -1 | cut -d= -f2- || true)"
+  OLD_PROTOCOL="$(grep -E '^MAIL_PROTOCOL=' /opt/gv-mail-backend/.env | tail -1 | cut -d= -f2 || true)"
+  OLD_PORT="$(grep -E '^PORT=' /opt/gv-mail-backend/.env | tail -1 | cut -d= -f2 || true)"
+  OLD_LISTEN="$(grep -E '^LISTEN=' /opt/gv-mail-backend/.env | tail -1 | cut -d= -f2 || true)"
+  [ -n "$OLD_GMAIL_USER" ] && echo "检测到已有配置，更新时直接回车保留"
+fi
+read -rp "Gmail 地址${OLD_GMAIL_USER:+（回车保留已有）}: " GMAIL_USER; GMAIL_USER="${GMAIL_USER:-$OLD_GMAIL_USER}"
+read -rsp "应用专用密码${OLD_APP_PASSWORD:+（回车保留已有）}: " GMAIL_APP_PASSWORD; echo; GMAIL_APP_PASSWORD="${GMAIL_APP_PASSWORD:-$OLD_APP_PASSWORD}"
+read -rp "协议 imap 或 pop3 [${OLD_PROTOCOL:-imap}]: " MAIL_PROTOCOL; MAIL_PROTOCOL="${MAIL_PROTOCOL:-${OLD_PROTOCOL:-imap}}"
 case "$MAIL_PROTOCOL" in imap|pop3) ;; *) echo "协议只能是 imap 或 pop3"; exit 1;; esac
 [ -n "$GMAIL_USER" ] && [ -n "$GMAIL_APP_PASSWORD" ] || { echo "Gmail 地址和应用专用密码不能为空"; exit 1; }
 
 # 自定义端口 + 选择部署方式；重跑安装默认保留已有端口/方式，可直接回车
-OLD_PORT=""; OLD_LISTEN=""
-if [ -f /opt/gv-mail-backend/.env ]; then
-  OLD_PORT="$(grep -E '^PORT=' /opt/gv-mail-backend/.env | tail -1 | cut -d= -f2 || true)"
-  OLD_LISTEN="$(grep -E '^LISTEN=' /opt/gv-mail-backend/.env | tail -1 | cut -d= -f2 || true)"
-fi
 DEFAULT_PORT="${OLD_PORT:-8080}"
 DEFAULT_MODE=1
 [ "$OLD_LISTEN" = "127.0.0.1" ] && DEFAULT_MODE=2
@@ -37,6 +42,12 @@ case "$MODE" in
   *) echo "只能选 1 或 2"; exit 1 ;;
 esac
 echo "后端监听：$LISTEN:$PORT（部署方式 $MODE）"
+if [ "$MODE" = "2" ]; then
+  read -rp "域名${OLD_DOMAIN:+ [$OLD_DOMAIN]}: " DOMAIN; DOMAIN="${DOMAIN:-$OLD_DOMAIN}"
+  [ -n "$DOMAIN" ] || { echo "Nginx 反代需要域名"; exit 1; }
+else
+  read -rp "域名（Cloudflare 直连可回车跳过）${OLD_DOMAIN:+ [$OLD_DOMAIN]}: " DOMAIN; DOMAIN="${DOMAIN:-$OLD_DOMAIN}"
+fi
 
 # 手动输入 GV 号码（号码1..号码N），已有配置可直接回车保留
 OLD_NUMBERS=""
@@ -76,6 +87,7 @@ IMAP_HOST=imap.gmail.com:993
 POP_HOST=pop.gmail.com:995
 MAX_FETCH=50
 GV_NUMBERS=$GV_NUMBERS
+DOMAIN=$DOMAIN
 ENV
 chmod 600 /opt/gv-mail-backend/.env
 install -m 0644 gv-mail-backend.service /etc/systemd/system/gv-mail-backend.service
