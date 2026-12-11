@@ -80,7 +80,8 @@ ENV
 chmod 600 /opt/gv-mail-backend/.env
 install -m 0644 gv-mail-backend.service /etc/systemd/system/gv-mail-backend.service
 systemctl daemon-reload
-systemctl enable --now gv-mail-backend
+systemctl enable gv-mail-backend
+systemctl restart gv-mail-backend
 sleep 1
 curl -fsS http://127.0.0.1:$PORT/healthz && echo
 # 选择 Nginx 反代时：自动安装 Nginx 并配置反代到后端
