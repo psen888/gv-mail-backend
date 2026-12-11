@@ -1,0 +1,4 @@
+gv-mail-backend
+gv-mail-backend-linux-*
+.env
+*.zip

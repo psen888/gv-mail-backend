@@ -1,0 +1,16 @@
+[Unit]
+Description=GV verification code receiver (Gmail IMAP/POP3)
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/gv-mail-backend
+EnvironmentFile=/opt/gv-mail-backend/.env
+ExecStart=/opt/gv-mail-backend/gv-mail-backend
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
