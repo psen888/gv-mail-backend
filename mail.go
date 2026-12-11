@@ -106,6 +106,10 @@ func refreshMessages() ([]displayMsg, error) {
 			log.Printf("mail dropped: not GV forwarded date=%s", m.Time)
 			continue // 只读 GV 转发到邮箱的短信，邮箱自己收到的验证码不显示
 		}
+		if m.Code == "" {
+			log.Printf("mail dropped: no verification code date=%s number=%s", m.Time, m.Number)
+			continue // 只显示包含验证码的邮件，推广短信不显示
+		}
 		log.Printf("mail kept: date=%s number=%s hasCode=%v textLen=%d", m.Time, m.Number, m.Code != "", len(m.Text))
 		msgs = append(msgs, m)
 	}

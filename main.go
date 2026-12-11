@@ -280,7 +280,7 @@ func main() {
 	startPoller()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("ok gv-mail-backend " + mailProtocol + " v22"))
+		w.Write([]byte("ok gv-mail-backend " + mailProtocol + " v25"))
 	})
 	mux.HandleFunc("/bg.jpg", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/jpeg")
