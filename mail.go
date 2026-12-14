@@ -80,15 +80,24 @@ func refreshMessages() ([]displayMsg, error) {
 	defer refreshMu.Unlock()
 
 	var raws [][]byte
-	var err error
-	if mailProtocol == "pop3" {
-		raws, err = popFetch()
-	} else {
-		raws, err = imapFetch()
+	var lastErr error
+	for _, mb := range mailboxes {
+		var r [][]byte
+		var err error
+		if mailProtocol == "pop3" {
+			r, err = popFetch(mb.user, mb.pass)
+		} else {
+			r, err = imapFetch(mb.user, mb.pass)
+		}
+		if err != nil {
+			log.Printf("refresh mailbox failed: %v", err)
+			lastErr = err
+			continue
+		}
+		raws = append(raws, r...)
 	}
-	if err != nil {
-		log.Printf("refresh mail failed: %v", err)
-		return nil, err
+	if len(raws) == 0 && lastErr != nil {
+		return nil, lastErr
 	}
 	cutoff := time.Now().Add(-24 * time.Hour)
 	msgs := []displayMsg{}
@@ -113,6 +122,17 @@ func refreshMessages() ([]displayMsg, error) {
 		log.Printf("mail kept: date=%s number=%s hasCode=%v textLen=%d", m.Time, m.Number, m.Code != "", len(m.Text))
 		msgs = append(msgs, m)
 	}
+	seenMsg := map[string]bool{}
+	deduped := msgs[:0]
+	for _, msg := range msgs {
+		key := msg.Number + "|" + msg.Time + "|" + msg.Code + "|" + msg.Text
+		if seenMsg[key] {
+			continue
+		}
+		seenMsg[key] = true
+		deduped = append(deduped, msg)
+	}
+	msgs = deduped
 	sort.SliceStable(msgs, func(i, j int) bool { return msgs[i].Time > msgs[j].Time })
 	if len(msgs) > maxFetch {
 		msgs = msgs[:maxFetch]
@@ -142,7 +162,7 @@ func quote(s string) string {
 // ---------- IMAP ----------
 // 最小 IMAP 客户端：LOGIN -> SELECT INBOX -> UID SEARCH SINCE -> UID FETCH BODY.PEEK[]
 // BODY.PEEK 不会把邮件标成已读。
-func imapFetch() ([][]byte, error) {
+func imapFetch(user, pass string) ([][]byte, error) {
 	conn, r, err := dialTLS(imapHost)
 	if err != nil {
 		return nil, fmt.Errorf("连接 IMAP 失败: %w", err)
@@ -171,7 +191,7 @@ func imapFetch() ([][]byte, error) {
 			lines = append(lines, line)
 		}
 	}
-	if _, _, err := cmd("LOGIN %s %s", quote(gmailUser), quote(appPassword)); err != nil {
+	if _, _, err := cmd("LOGIN %s %s", quote(user), quote(pass)); err != nil {
 		return nil, fmt.Errorf("IMAP 登录失败（检查应用专用密码和 IMAP 是否开启）: %w", err)
 	}
 	defer func() { fmt.Fprintf(conn, "a999 LOGOUT\r\n") }()
@@ -227,8 +247,8 @@ func imapFetch() ([][]byte, error) {
 	var raws [][]byte
 	newCount := 0
 	for _, uid := range uids {
-		seen[uid] = true
-		if raw, ok := uidRawCache[uid]; ok {
+		seen[user+"|"+uid] = true
+		if raw, ok := uidRawCache[user+"|"+uid]; ok {
 			raws = append(raws, raw)
 			continue
 		}
@@ -238,14 +258,14 @@ func imapFetch() ([][]byte, error) {
 			continue
 		}
 		if len(raw) > 0 {
-			uidRawCache[uid] = raw
+			uidRawCache[user+"|"+uid] = raw
 			raws = append(raws, raw)
 			newCount++
 		}
 	}
-	for uid := range uidRawCache {
-		if !seen[uid] {
-			delete(uidRawCache, uid)
+	for key := range uidRawCache {
+		if strings.HasPrefix(key, user+"|") && !seen[key] {
+			delete(uidRawCache, key)
 		}
 	}
 	if newCount > 0 {
@@ -288,7 +308,7 @@ func imapFetchOne(conn net.Conn, r *bufio.Reader, uid string) ([]byte, error) {
 
 // ---------- POP3 ----------
 // 最小 POP3 客户端：USER/PASS -> STAT -> RETR 最近 N 封 -> QUIT（不发 DELE，不删邮件）
-func popFetch() ([][]byte, error) {
+func popFetch(user, pass string) ([][]byte, error) {
 	conn, r, err := dialTLS(popHost)
 	if err != nil {
 		return nil, fmt.Errorf("连接 POP3 失败: %w", err)
@@ -307,11 +327,11 @@ func popFetch() ([][]byte, error) {
 	if _, err := readOK(); err != nil {
 		return nil, err
 	}
-	fmt.Fprintf(conn, "USER %s\r\n", gmailUser)
+	fmt.Fprintf(conn, "USER %s\r\n", user)
 	if _, err := readOK(); err != nil {
 		return nil, err
 	}
-	fmt.Fprintf(conn, "PASS %s\r\n", appPassword)
+	fmt.Fprintf(conn, "PASS %s\r\n", pass)
 	if _, err := readOK(); err != nil {
 		return nil, fmt.Errorf("POP3 登录失败（检查应用专用密码和 POP 是否开启）: %w", err)
 	}

@@ -6,21 +6,45 @@ cd "$(dirname "$0")"
 [ "$(id -u)" = 0 ] || { echo "请用 root 或 sudo 运行"; exit 1; }
 
 # 读取已有配置，更新时全部回车保留，不用重新输入
-OLD_DOMAIN=""; OLD_GMAIL_USER=""; OLD_APP_PASSWORD=""; OLD_PROTOCOL=""; OLD_PORT=""; OLD_LISTEN=""
+OLD_DOMAIN=""; OLD_GMAIL_USER=""; OLD_APP_PASSWORD=""; OLD_ACCOUNTS=""; OLD_PROTOCOL=""; OLD_PORT=""; OLD_LISTEN=""
 if [ -f /opt/gv-mail-backend/.env ]; then
   OLD_DOMAIN="$(grep -E '^DOMAIN=' /opt/gv-mail-backend/.env | tail -1 | cut -d= -f2- || true)"
   OLD_GMAIL_USER="$(grep -E '^GMAIL_USER=' /opt/gv-mail-backend/.env | tail -1 | cut -d= -f2- || true)"
   OLD_APP_PASSWORD="$(grep -E '^GMAIL_APP_PASSWORD=' /opt/gv-mail-backend/.env | tail -1 | cut -d= -f2- || true)"
+  OLD_ACCOUNTS="$(grep -E '^GMAIL_ACCOUNTS=' /opt/gv-mail-backend/.env | tail -1 | cut -d= -f2- || true)"
   OLD_PROTOCOL="$(grep -E '^MAIL_PROTOCOL=' /opt/gv-mail-backend/.env | tail -1 | cut -d= -f2 || true)"
   OLD_PORT="$(grep -E '^PORT=' /opt/gv-mail-backend/.env | tail -1 | cut -d= -f2 || true)"
   OLD_LISTEN="$(grep -E '^LISTEN=' /opt/gv-mail-backend/.env | tail -1 | cut -d= -f2 || true)"
   [ -n "$OLD_GMAIL_USER" ] && echo "检测到已有配置，更新时直接回车保留"
 fi
-read -rp "Gmail 地址${OLD_GMAIL_USER:+（回车保留已有）}: " GMAIL_USER; GMAIL_USER="${GMAIL_USER:-$OLD_GMAIL_USER}"
-read -rsp "应用专用密码${OLD_APP_PASSWORD:+（回车保留已有）}: " GMAIL_APP_PASSWORD; echo; GMAIL_APP_PASSWORD="${GMAIL_APP_PASSWORD:-$OLD_APP_PASSWORD}"
+GMAIL_ACCOUNTS=""
+if [ -n "$OLD_ACCOUNTS" ]; then
+  read -rp "已有邮箱配置，直接回车保留，输入 r 重新输入: " KEEP_ACC
+  [ "$KEEP_ACC" = "r" ] || GMAIL_ACCOUNTS="$OLD_ACCOUNTS"
+elif [ -n "$OLD_GMAIL_USER" ]; then
+  read -rp "已有邮箱 $OLD_GMAIL_USER，直接回车保留并可继续添加，输入 r 重新输入: " KEEP_ACC
+  if [ "$KEEP_ACC" != "r" ]; then
+    GMAIL_ACCOUNTS="$OLD_GMAIL_USER:$OLD_APP_PASSWORD"
+  fi
+fi
+if [ -z "$GMAIL_ACCOUNTS" ] || [ -n "$OLD_GMAIL_USER" ]; then
+  echo "依次添加邮箱（收 GV 转发短信的 Gmail），输完在邮箱处直接回车结束："
+  i=1
+  while true; do
+    read -rp "邮箱$i: " ACC_USER
+    [ -n "$ACC_USER" ] || break
+    read -rsp "邮箱$i 应用专用密码（16 位，输入不显示）: " ACC_PASS; echo
+    [ -n "$ACC_PASS" ] || { echo "应用专用密码不能为空"; continue; }
+    GMAIL_ACCOUNTS="${GMAIL_ACCOUNTS:+$GMAIL_ACCOUNTS;}$ACC_USER:$ACC_PASS"
+    i=$((i+1))
+  done
+fi
+[ -n "$GMAIL_ACCOUNTS" ] || { echo "至少添加一个邮箱"; exit 1; }
+GMAIL_USER="${GMAIL_ACCOUNTS%%:*}"
+GMAIL_APP_PASSWORD="${GMAIL_ACCOUNTS#*:}"; GMAIL_APP_PASSWORD="${GMAIL_APP_PASSWORD%%;*}"
 read -rp "协议 imap 或 pop3 [${OLD_PROTOCOL:-imap}]: " MAIL_PROTOCOL; MAIL_PROTOCOL="${MAIL_PROTOCOL:-${OLD_PROTOCOL:-imap}}"
 case "$MAIL_PROTOCOL" in imap|pop3) ;; *) echo "协议只能是 imap 或 pop3"; exit 1;; esac
-[ -n "$GMAIL_USER" ] && [ -n "$GMAIL_APP_PASSWORD" ] || { echo "Gmail 地址和应用专用密码不能为空"; exit 1; }
+
 
 # 自定义端口 + 选择部署方式；重跑安装默认保留已有端口/方式，可直接回车
 DEFAULT_PORT="${OLD_PORT:-8080}"
@@ -87,6 +111,7 @@ IMAP_HOST=imap.gmail.com:993
 POP_HOST=pop.gmail.com:995
 MAX_FETCH=50
 GV_NUMBERS=$GV_NUMBERS
+GMAIL_ACCOUNTS=$GMAIL_ACCOUNTS
 DOMAIN=$DOMAIN
 ENV
 chmod 600 /opt/gv-mail-backend/.env

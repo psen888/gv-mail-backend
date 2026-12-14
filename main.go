@@ -19,10 +19,35 @@ var (
 	mailProtocol = strings.ToLower(env("MAIL_PROTOCOL", "imap")) // imap 或 pop3
 	gmailUser    = os.Getenv("GMAIL_USER")
 	appPassword  = strings.ReplaceAll(os.Getenv("GMAIL_APP_PASSWORD"), " ", "")
+	mailboxes    = parseMailboxes()
 	imapHost     = env("IMAP_HOST", "imap.gmail.com:993")
 	popHost      = env("POP_HOST", "pop.gmail.com:995")
 	maxFetch     = envInt("MAX_FETCH", 50)
 )
+
+type mailbox struct{ user, pass string }
+
+// parseMailboxes 解析多邮箱：GMAIL_ACCOUNTS="邮箱1:应用密码1;邮箱2:应用密码2"
+// 未设置时回退到单邮箱 GMAIL_USER / GMAIL_APP_PASSWORD。
+func parseMailboxes() []mailbox {
+	var out []mailbox
+	for _, part := range strings.Split(os.Getenv("GMAIL_ACCOUNTS"), ";") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		u, pw, ok := strings.Cut(part, ":")
+		u = strings.TrimSpace(u)
+		pw = strings.ReplaceAll(strings.TrimSpace(pw), " ", "")
+		if ok && u != "" && pw != "" {
+			out = append(out, mailbox{u, pw})
+		}
+	}
+	if len(out) == 0 && gmailUser != "" && appPassword != "" {
+		out = append(out, mailbox{gmailUser, appPassword})
+	}
+	return out
+}
 
 func env(k, def string) string {
 	if v := os.Getenv(k); v != "" {
@@ -271,7 +296,7 @@ init(); setInterval(load,10000);
 </script></body></html>`
 
 func main() {
-	if gmailUser == "" || appPassword == "" {
+	if len(mailboxes) == 0 {
 		log.Fatal("缺少环境变量：GMAIL_USER / GMAIL_APP_PASSWORD（应用专用密码，只填在服务器 .env 里）")
 	}
 	if mailProtocol != "imap" && mailProtocol != "pop3" {
@@ -280,7 +305,7 @@ func main() {
 	startPoller()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("ok gv-mail-backend " + mailProtocol + " v25"))
+		w.Write([]byte("ok gv-mail-backend " + mailProtocol + " v27"))
 	})
 	mux.HandleFunc("/bg.jpg", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/jpeg")
@@ -313,6 +338,6 @@ func main() {
 		}
 		json.NewEncoder(w).Encode(map[string]any{"messages": msgs})
 	})
-	log.Printf("listening on %s:%s protocol=%s user=%s", listenAddr, port, mailProtocol, gmailUser)
+	log.Printf("listening on %s:%s protocol=%s mailboxes=%d", listenAddr, port, mailProtocol, len(mailboxes))
 	log.Fatal(http.ListenAndServe(listenAddr+":"+port, mux))
 }
