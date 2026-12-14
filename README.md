@@ -16,7 +16,7 @@ curl -fsSL https://raw.githubusercontent.com/psen888/gv-mail-backend/main/instal
 
 重新运行上面的一键命令即可，已有端口、部署方式和号码会保留。
 
-## 配置
+## 手动修改配置
 
 安装信息保存在 VPS 的 `/opt/gv-mail-backend/.env`（权限 600）：`GMAIL_USER`、`GMAIL_APP_PASSWORD`、`GV_NUMBERS`、`PORT`、`LISTEN`、`MAIL_PROTOCOL`。
 改完重启：`systemctl restart gv-mail-backend`。
