@@ -10,7 +10,12 @@ curl -fsSL https://raw.githubusercontent.com/psen888/gv-mail-backend/main/instal
 ```
 
 - 脚本会自动下载最新 Release 二进制（支持 amd64/arm64）并进入安装流程。
-- 自定义端口、选择 Cloudflare 直连或 Nginx 反代（自动装 Nginx + certbot 配 HTTPS）、手动输入号码1-号码N（可只填想显示的号码）、填 Gmail 和应用专用密码。
+- 根据提示填写相关 Gmail 和应用专用密码。
+- 选择协议：一般默认imap。
+- 自定义后端端口。
+- 部署方式：一般选择默认1方式Cloudflare直连。如果是使用其他端口请记得添加端口回源。
+- 域名：填写你指向当前VPS IP的域名。
+- 号码：可输入所有邮箱下的GV号码，也可只添加其中任意号码。
 
 ## 更新
 
