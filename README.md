@@ -2,7 +2,7 @@
 
 Google Voice 短信转发到 Gmail 后，在 VPS 上通过 IMAP 读取最近 24 小时验证码并在网页显示。
 支持多邮箱多号码添加。
-
+- 测试站：https://gvmail.ddns.tn/
 ## 一键在线安装（VPS 上运行）
 
 ```bash
