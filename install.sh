@@ -40,8 +40,6 @@ if [ -z "$GMAIL_ACCOUNTS" ] || [ -n "$OLD_GMAIL_USER" ]; then
   done
 fi
 [ -n "$GMAIL_ACCOUNTS" ] || { echo "至少添加一个邮箱"; exit 1; }
-GMAIL_USER="${GMAIL_ACCOUNTS%%:*}"
-GMAIL_APP_PASSWORD="${GMAIL_ACCOUNTS#*:}"; GMAIL_APP_PASSWORD="${GMAIL_APP_PASSWORD%%;*}"
 read -rp "协议 imap 或 pop3 [${OLD_PROTOCOL:-imap}]: " MAIL_PROTOCOL; MAIL_PROTOCOL="${MAIL_PROTOCOL:-${OLD_PROTOCOL:-imap}}"
 case "$MAIL_PROTOCOL" in imap|pop3) ;; *) echo "协议只能是 imap 或 pop3"; exit 1;; esac
 
@@ -105,8 +103,6 @@ cat > /opt/gv-mail-backend/.env <<ENV
 PORT=$PORT
 LISTEN=$LISTEN
 MAIL_PROTOCOL=$MAIL_PROTOCOL
-GMAIL_USER=$GMAIL_USER
-GMAIL_APP_PASSWORD=$GMAIL_APP_PASSWORD
 IMAP_HOST=imap.gmail.com:993
 POP_HOST=pop.gmail.com:995
 MAX_FETCH=50

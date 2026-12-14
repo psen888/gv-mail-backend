@@ -17,8 +17,6 @@ var (
 	port         = env("PORT", "8080")
 	listenAddr   = env("LISTEN", "127.0.0.1")                    // 不用反代时改 0.0.0.0
 	mailProtocol = strings.ToLower(env("MAIL_PROTOCOL", "imap")) // imap 或 pop3
-	gmailUser    = os.Getenv("GMAIL_USER")
-	appPassword  = strings.ReplaceAll(os.Getenv("GMAIL_APP_PASSWORD"), " ", "")
 	mailboxes    = parseMailboxes()
 	imapHost     = env("IMAP_HOST", "imap.gmail.com:993")
 	popHost      = env("POP_HOST", "pop.gmail.com:995")
@@ -28,7 +26,7 @@ var (
 type mailbox struct{ user, pass string }
 
 // parseMailboxes 解析多邮箱：GMAIL_ACCOUNTS="邮箱1:应用密码1;邮箱2:应用密码2"
-// 未设置时回退到单邮箱 GMAIL_USER / GMAIL_APP_PASSWORD。
+// 邮箱统一写在 GMAIL_ACCOUNTS 里，单邮箱也用这个格式。
 func parseMailboxes() []mailbox {
 	var out []mailbox
 	for _, part := range strings.Split(os.Getenv("GMAIL_ACCOUNTS"), ";") {
@@ -42,9 +40,6 @@ func parseMailboxes() []mailbox {
 		if ok && u != "" && pw != "" {
 			out = append(out, mailbox{u, pw})
 		}
-	}
-	if len(out) == 0 && gmailUser != "" && appPassword != "" {
-		out = append(out, mailbox{gmailUser, appPassword})
 	}
 	return out
 }
@@ -297,7 +292,7 @@ init(); setInterval(load,10000);
 
 func main() {
 	if len(mailboxes) == 0 {
-		log.Fatal("缺少环境变量：GMAIL_USER / GMAIL_APP_PASSWORD（应用专用密码，只填在服务器 .env 里）")
+		log.Fatal("缺少环境变量：GMAIL_ACCOUNTS（格式 邮箱:应用专用密码，多邮箱用分号分隔，只填在服务器 .env 里）")
 	}
 	if mailProtocol != "imap" && mailProtocol != "pop3" {
 		log.Fatal("MAIL_PROTOCOL 只能是 imap 或 pop3")
@@ -305,7 +300,7 @@ func main() {
 	startPoller()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("ok gv-mail-backend " + mailProtocol + " v27"))
+		w.Write([]byte("ok gv-mail-backend " + mailProtocol + " v28"))
 	})
 	mux.HandleFunc("/bg.jpg", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/jpeg")
