@@ -26,3 +26,24 @@ curl -fsSL https://raw.githubusercontent.com/psen888/gv-mail-backend/main/instal
 - Gmail 需要开启两步验证并生成应用专用密码，专用密码只填在 VPS 上。
 - 两步验证开启：https://myaccount.google.com/signinoptions/twosv?
 - 应用专业密码：https://myaccount.google.com/apppasswords
+
+## 卸载
+
+```bash
+systemctl stop gv-mail-backend
+systemctl disable gv-mail-backend
+rm -f /etc/systemd/system/gv-mail-backend.service
+systemctl daemon-reload
+rm -rf /opt/gv-mail-backend
+```
+
+服务、二进制和配置（包括邮箱和应用专用密码）都会删掉。
+
+如果用了 Nginx 反代，再删站点配置：
+
+```bash
+rm -f /etc/nginx/sites-enabled/gv-mail-backend /etc/nginx/sites-available/gv-mail-backend
+nginx -t && systemctl reload nginx
+```
+
+Cloudflare 的 DNS 记录和回源规则需在 Cloudflare 后台手动删除。
